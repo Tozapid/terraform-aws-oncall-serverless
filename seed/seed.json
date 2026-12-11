@@ -1,0 +1,570 @@
+{
+  "users": [
+    {
+      "email": "{demo}",
+      "name": "Demo Admin",
+      "timezone": "Europe/Berlin",
+      "methods": [
+        {
+          "type": "email",
+          "name": "Work email",
+          "value": "{demo}",
+          "status_updates": true
+        },
+        {
+          "type": "sms",
+          "name": "Mobile",
+          "value": "+491701234567"
+        },
+        {
+          "type": "telegram",
+          "name": "Telegram",
+          "value": "123456789",
+          "status_updates": true
+        }
+      ],
+      "rules": [
+        {
+          "method": 0,
+          "delay": 0
+        },
+        {
+          "method": 2,
+          "delay": 0
+        },
+        {
+          "method": 1,
+          "delay": 5
+        }
+      ]
+    },
+    {
+      "email": "alice@example.com",
+      "name": "Alice Moreau",
+      "timezone": "Europe/Paris",
+      "methods": [
+        {
+          "type": "email",
+          "name": "Email",
+          "value": "alice@example.com"
+        },
+        {
+          "type": "sms",
+          "name": "Mobile",
+          "value": "+33612345678"
+        },
+        {
+          "type": "voice",
+          "name": "Mobile (call)",
+          "value": "+33612345678"
+        }
+      ],
+      "rules": [
+        {
+          "method": 0,
+          "delay": 0
+        },
+        {
+          "method": 1,
+          "delay": 1
+        },
+        {
+          "method": 2,
+          "delay": 5
+        }
+      ]
+    },
+    {
+      "email": "bob@example.com",
+      "name": "Bob Fischer",
+      "timezone": "Europe/Berlin",
+      "methods": [
+        {
+          "type": "email",
+          "name": "Email",
+          "value": "bob@example.com"
+        },
+        {
+          "type": "telegram",
+          "name": "Telegram",
+          "value": "987654321",
+          "status_updates": true
+        }
+      ],
+      "rules": [
+        {
+          "method": 1,
+          "delay": 0
+        },
+        {
+          "method": 0,
+          "delay": 3
+        }
+      ]
+    },
+    {
+      "email": "carol@example.com",
+      "name": "Carol Rossi",
+      "timezone": "Europe/Rome",
+      "methods": [
+        {
+          "type": "email",
+          "name": "Email",
+          "value": "carol@example.com"
+        },
+        {
+          "type": "sms",
+          "name": "Mobile",
+          "value": "+393471234567"
+        }
+      ],
+      "rules": [
+        {
+          "method": 1,
+          "delay": 0
+        },
+        {
+          "method": 0,
+          "delay": 0
+        }
+      ]
+    },
+    {
+      "email": "dmitry@example.com",
+      "name": "Dmitry Volkov",
+      "timezone": "Europe/Moscow",
+      "methods": [
+        {
+          "type": "email",
+          "name": "Email",
+          "value": "dmitry@example.com"
+        },
+        {
+          "type": "telegram",
+          "name": "Telegram",
+          "value": "555000111"
+        }
+      ],
+      "rules": [
+        {
+          "method": 1,
+          "delay": 0
+        },
+        {
+          "method": 0,
+          "delay": 10
+        }
+      ]
+    }
+  ],
+  "channels": [
+    {
+      "key": "ops-slack",
+      "name": "#ops-alerts",
+      "type": "slack",
+      "value": "https://hooks.slack.com/services/T000/B000/demo"
+    },
+    {
+      "key": "ops-telegram",
+      "name": "Ops group in Telegram",
+      "type": "telegram",
+      "value": "-1001234567890"
+    },
+    {
+      "key": "ops-sns",
+      "name": "Ops event bus (SNS)",
+      "type": "sns",
+      "value": "arn:aws:sns:eu-central-1:123456789012:ops-alerts"
+    }
+  ],
+  "rotations": [
+    {
+      "key": "primary",
+      "name": "Backend primary",
+      "description": "The first to answer for the backend, a week each, handing over on Monday morning.",
+      "type": "weekly",
+      "length": 1,
+      "start_days": -14,
+      "start_time": "09:00",
+      "timezone": "Europe/Berlin",
+      "participants": [
+        "alice@example.com",
+        "bob@example.com",
+        "{demo}",
+        "carol@example.com"
+      ]
+    },
+    {
+      "key": "secondary",
+      "name": "Backend secondary",
+      "description": "The backup of the primary, a week each, a day behind it.",
+      "type": "weekly",
+      "length": 1,
+      "start_days": -13,
+      "start_time": "09:00",
+      "timezone": "Europe/Berlin",
+      "participants": [
+        "bob@example.com",
+        "dmitry@example.com",
+        "alice@example.com"
+      ]
+    },
+    {
+      "key": "db",
+      "name": "Database",
+      "description": "The database people, two days each.",
+      "type": "daily",
+      "length": 2,
+      "start_days": -6,
+      "start_time": "08:00",
+      "timezone": "Europe/Moscow",
+      "participants": [
+        "dmitry@example.com",
+        "carol@example.com"
+      ]
+    }
+  ],
+  "schedules": [
+    {
+      "key": "backend",
+      "name": "Backend on call",
+      "description": "The primary around the clock; the team lead during office hours.",
+      "timezone": "Europe/Berlin",
+      "rules": [
+        {
+          "target": {
+            "type": "rotation",
+            "key": "primary"
+          },
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "start": "00:00",
+          "end": "00:00"
+        },
+        {
+          "target": {
+            "type": "user",
+            "key": "{demo}"
+          },
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "start": "09:00",
+          "end": "18:00"
+        }
+      ],
+      "overrides": [
+        {
+          "type": "replace",
+          "user": "dmitry@example.com",
+          "replace": "carol@example.com",
+          "start_hours": 30,
+          "end_hours": 54
+        }
+      ]
+    },
+    {
+      "key": "backend-backup",
+      "name": "Backend backup",
+      "description": "The secondary rotation.",
+      "timezone": "Europe/Berlin",
+      "rules": [
+        {
+          "target": {
+            "type": "rotation",
+            "key": "secondary"
+          },
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "start": "00:00",
+          "end": "00:00"
+        }
+      ],
+      "overrides": []
+    },
+    {
+      "key": "database",
+      "name": "Database on call",
+      "description": "Office hours and nights apart.",
+      "timezone": "Europe/Moscow",
+      "rules": [
+        {
+          "target": {
+            "type": "rotation",
+            "key": "db"
+          },
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "start": "08:00",
+          "end": "20:00"
+        },
+        {
+          "target": {
+            "type": "user",
+            "key": "dmitry@example.com"
+          },
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "start": "20:00",
+          "end": "08:00"
+        },
+        {
+          "target": {
+            "type": "user",
+            "key": "carol@example.com"
+          },
+          "days": [
+            5,
+            6
+          ],
+          "start": "08:00",
+          "end": "20:00"
+        }
+      ],
+      "overrides": [
+        {
+          "type": "add",
+          "user": "alice@example.com",
+          "start_hours": -2,
+          "end_hours": 10
+        }
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "key": "backend",
+      "name": "Backend",
+      "description": "Primary and the event bus, then the backup and the ops channel, then the team lead.",
+      "repeat": 1,
+      "steps": [
+        {
+          "delay": 5,
+          "targets": [
+            {
+              "type": "schedule",
+              "key": "backend"
+            },
+            {
+              "type": "channel",
+              "key": "ops-sns"
+            }
+          ]
+        },
+        {
+          "delay": 10,
+          "targets": [
+            {
+              "type": "schedule",
+              "key": "backend-backup"
+            },
+            {
+              "type": "channel",
+              "key": "ops-slack"
+            }
+          ]
+        },
+        {
+          "delay": 15,
+          "targets": [
+            {
+              "type": "user",
+              "key": "{demo}"
+            },
+            {
+              "type": "channel",
+              "key": "ops-telegram"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "database",
+      "name": "Database",
+      "description": "The database on call, then the backend primary.",
+      "repeat": 2,
+      "steps": [
+        {
+          "delay": 10,
+          "targets": [
+            {
+              "type": "schedule",
+              "key": "database"
+            }
+          ]
+        },
+        {
+          "delay": 20,
+          "targets": [
+            {
+              "type": "rotation",
+              "key": "primary"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "low",
+      "name": "Business hours only",
+      "description": "Mail and the channel; nobody is woken up.",
+      "repeat": 0,
+      "steps": [
+        {
+          "delay": 60,
+          "targets": [
+            {
+              "type": "channel",
+              "key": "ops-slack"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "key": "api",
+      "name": "Payments API",
+      "description": "The public API of the payments: latency, errors and the queue behind it.",
+      "policy": "backend",
+      "favorite": true,
+      "keys": [
+        {
+          "name": "Grafana",
+          "type": "grafana"
+        },
+        {
+          "name": "Deploy script",
+          "type": "generic"
+        }
+      ],
+      "heartbeats": [
+        {
+          "name": "Nightly reconciliation",
+          "interval": 1440,
+          "state": "inactive"
+        }
+      ]
+    },
+    {
+      "key": "postgres",
+      "name": "PostgreSQL cluster",
+      "description": "The primary and its two replicas.",
+      "policy": "database",
+      "favorite": true,
+      "keys": [
+        {
+          "name": "Alertmanager",
+          "type": "alertmanager"
+        },
+        {
+          "name": "CloudWatch alarms (RDS)",
+          "type": "sns"
+        }
+      ],
+      "heartbeats": [
+        {
+          "name": "Backup job",
+          "interval": 60,
+          "state": "unhealthy"
+        }
+      ]
+    },
+    {
+      "key": "website",
+      "name": "Marketing website",
+      "description": "Static site and its forms.",
+      "policy": "low",
+      "favorite": false,
+      "keys": [
+        {
+          "name": "Uptime check",
+          "type": "generic"
+        }
+      ],
+      "heartbeats": []
+    }
+  ],
+  "alerts": [
+    {
+      "service": "postgres",
+      "summary": "Heartbeat monitor 'Backup job' expired",
+      "details": "No heartbeat came for 60 minutes.",
+      "source": "heartbeat",
+      "dedup": "heartbeat:{hb:postgres:0}",
+      "status": "acked",
+      "minutes_ago": 95,
+      "by": "dmitry@example.com"
+    },
+    {
+      "service": "api",
+      "summary": "High 5xx rate on /v1/charges",
+      "details": "error_rate{route=\"/v1/charges\"} = 7.4% (threshold 2%) for 10m\n\nhttps://grafana.example.com/d/payments",
+      "source": "grafana",
+      "dedup": "grafana:charges-5xx",
+      "status": "acked",
+      "minutes_ago": 42,
+      "by": "alice@example.com"
+    },
+    {
+      "service": "postgres",
+      "summary": "ReplicationLagHigh",
+      "details": "replica pg-2 is 184 s behind the primary\n\nalertname=ReplicationLagHigh\ninstance=pg-2:9187\nseverity=critical",
+      "source": "alertmanager",
+      "dedup": "alertmanager:replication-lag",
+      "status": "closed",
+      "minutes_ago": 300,
+      "by": "carol@example.com"
+    },
+    {
+      "service": "website",
+      "summary": "Contact form returns 502",
+      "details": "POST /contact -> 502 from the uptime check in Frankfurt",
+      "source": "generic",
+      "status": "closed",
+      "minutes_ago": 1500,
+      "by": "bob@example.com"
+    },
+    {
+      "service": "api",
+      "summary": "Queue 'settlements' is growing",
+      "details": "settlements backlog: 12 430 messages, consumers: 2 of 6 up",
+      "source": "grafana",
+      "dedup": "grafana:settlements-queue",
+      "status": "triggered",
+      "minutes_ago": 0
+    }
+  ]
+}

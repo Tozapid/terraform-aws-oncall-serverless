@@ -1,1 +1,256 @@
-# goalert-serverless-aws
+# On call
+
+On-call scheduling and alert escalation of your own, running serverless on AWS: services that take alerts from Grafana, Prometheus Alertmanager, Amazon SNS (CloudWatch alarms, EventBridge), any script and heartbeat monitors; escalation policies of steps; rotations and schedules with overrides; users who are notified by email, SMS, voice call, Telegram or webhook until someone acknowledges; Slack, Telegram, webhook and SNS channels. It does what [GoAlert](https://github.com/target/goalert) does, and its integration addresses take what GoAlert's take, so a monitoring system moves over by changing an address.
+
+Everything is Terraform and AWS managed services: no servers and no database to keep running. The escalation engine runs only when something is due, so an installation costs cents a month plus the SMS and calls it sends (see [Cost](#cost)).
+
+## Demo
+
+The demo is deployed from [`demo/`](demo) by the CI; its address is in the summary of the last deploy.
+
+Sign in with `demo@example.com` / `Demo-Password-1` (the fields are filled in for you).
+
+The demo team, its services, schedules and alerts are made up. Everything on the page works: raise, acknowledge, escalate and close alerts, edit services, policies, rotations, schedules and overrides, add contact methods and notification rules. **The escalations run, but nothing is sent**: Settings → Messages shows every notification that would have gone out, and to whom. A verification code is shown there as well, so a contact method can be verified. The integration addresses take alerts as in production. The demo is public and goes back to its initial state **six hours after the first change** (a demo nobody changes is not reset): the table and the timers are wiped, the examples of [`seed/seed.json`](seed/seed.json) are written again with their times moved to now, the demo password is put back and any other user is deleted. Changing the password and two-factor authentication are hidden in the demo, so no visitor can lock the others out.
+
+## Features
+
+- **Alerts**: unacknowledged, acknowledged or closed, each with a log of everything that happened to it: created, notified whom and how, escalated, acknowledged, closed, failed sends. The list filters by status, by service and by favourite services, and searches. Several alerts are acknowledged, escalated or closed at once; closed alerts page back to `alert_retention_days`.
+- **Deduplication**: an alert with the dedup key of an open one (by default its summary and details) does not raise a new one; `action=close` with the key closes it.
+- **Services**, each with an escalation policy, **maintenance mode** for 1, 4 or 24 hours (alerts are raised, nobody is notified), favourites, who is on call at each step now, and:
+  - **integration keys**: the generic API, Grafana and Prometheus Alertmanager, at the addresses GoAlert uses, and Amazon SNS: an HTTPS subscription of a topic, checked by the signature of SNS (see [Amazon SNS](#amazon-sns));
+  - **heartbeat monitors**: a job calls the address at least once per interval; when it does not, an alert is raised, and its next call closes the alert.
+- **Escalation policies**: steps with a wait in minutes, each notifying users, the people on call in a schedule or rotation, and channels; repeated up to five times from the first step. Escalating by hand moves to the next step at once.
+- **Rotations**: hourly, daily or weekly, of any length, handing off at a wall-clock time in their own time zone (daylight saving time included); reorder the participants, make one active, see the next shifts.
+- **Schedules**: rules by days of the week and hours in the schedule's time zone (also over midnight) that put users and rotations on call; **overrides** add someone, take someone off or put someone in another's place for a while; a timeline of two weeks.
+- **Users**: contact methods (email, SMS, voice call, Telegram, webhook), each verified by a code; **notification rules** with a delay ("SMS at once, a call after 5 minutes"); status updates when an alert they were told about is acknowledged or closed; a **calendar subscription** of their shifts for Google, Apple or Outlook; who is on call now.
+- **Channels**: Slack (an incoming webhook), Telegram groups, webhooks and Amazon SNS topics, as targets of a step. An SNS channel also gets the acknowledgement and the closing of each alert it was sent.
+- **A link in every notification** acknowledges or closes the alert without a sign-in; the Telegram messages carry the buttons.
+- **Settings**: language (English, Russian), password, two-factor authentication (TOTP), and for administrators the users (invite, administrator, new password, reset of 2FA, disable, delete) and the message log; the version and the releases after it.
+
+## How it works
+
+```mermaid
+flowchart LR
+  B[Browser] --> CF[CloudFront]
+  CF -->|page| WEB[(S3: page)]
+  CF -->|/api/*| API[API Gateway] --> L[Lambda: API]
+  B -->|sign in| COG[Cognito]
+  M[Grafana, Alertmanager, scripts] -->|/api/v2/...| API
+  L <--> DB[(DynamoDB)]
+  L -->|alert raised, acknowledged| E[Lambda: engine]
+  L & E -->|one-off timer per alert| S[EventBridge Scheduler] -->|due| E
+  E <--> DB
+  E --> SES[SES: email]
+  E --> SMS[End User Messaging: SMS, voice]
+  E --> TG[Telegram, Slack, webhooks]
+  E -->|Publish| SNSO[SNS topics]
+  SNSI[SNS topic: CloudWatch, EventBridge] -->|HTTPS subscription| API
+  EB2[EventBridge Scheduler, demo only, after a change] --> R[Lambda: reset]
+```
+
+| Part | Service |
+| --- | --- |
+| Page | S3 + CloudFront, on its own domain or on the `*.cloudfront.net` address |
+| Sign-in | Cognito user pool, no self sign-up, optional TOTP; group `admins` |
+| API | API Gateway HTTP API with a Cognito JWT authorizer, Lambda `lambda/oncall.py` (Python, arm64); the integrations, the link of a notification and the calendar feed take a token of their own instead |
+| Data | DynamoDB on demand, one table and one index: services, policies, rotations, schedules, overrides, users, contact methods, rules, alerts and their logs, the message log; closed alerts expire by TTL |
+| Escalation | `lambda/engine.py`, started by the API and by one-off EventBridge Scheduler timers (`engine.tf`) |
+| Email | SES, from `sender_address` on `domain_name` (Easy DKIM, MAIL FROM, DMARC) |
+| SMS and calls | AWS End User Messaging SMS and voice, from `sms_origination_identity` and `voice_origination_identity` |
+| Telegram | a bot of yours; its token is an SSM SecureString |
+| Demo reset | `lambda/reset.py`, a one-off EventBridge Scheduler schedule that the first change makes |
+
+### Escalation
+
+Nothing polls. When an alert is raised, the API starts the engine for it. The engine works out what is due now: the step it is at, who that step reaches (users, the people on call in its schedules and rotations, at this moment), which of their notification rules are due, and the channels. It saves the alert's escalation state with a version check, so two runs never send the same notification twice, and only then sends. Then it sets one timer in EventBridge Scheduler for the next thing due (a delayed rule, the next step, a repeat), named after the alert and the time. A timer deletes itself when it has run. Acknowledging or closing deletes the timer and sends the status updates. A heartbeat monitor works the same way: each call moves its timer, and a timer that goes off raises the alert.
+
+An EventBridge Scheduler timer costs $1 per million runs, and the first 14 million a month are free.
+
+### Integrations
+
+A key belongs to a service; its address carries its token:
+
+| Type | Address | Takes |
+| --- | --- | --- |
+| Generic API | `<site>/api/v2/generic/incoming?token=<key>` | `summary`, `details`, `dedup`, `action=close` as query parameters, a form or JSON |
+| Grafana | `<site>/api/v2/grafana/incoming?token=<key>` | a Grafana webhook contact point; resolved alerts close |
+| Prometheus Alertmanager | `<site>/api/v2/prometheusalertmanager/incoming?token=<key>` | an Alertmanager webhook receiver; resolved alerts close |
+| Amazon SNS | `<site>/api/v2/sns/incoming?token=<key>` | an HTTPS subscription of a topic (not raw delivery); see [Amazon SNS](#amazon-sns) |
+| Heartbeat | `<site>/api/v2/heartbeat/<token>` | `GET` or `POST`, nothing else |
+
+The token may also come as `Authorization: Bearer <key>`. These are the paths of GoAlert, so a monitoring system set up for GoAlert needs only the new host and key.
+
+```bash
+curl -X POST '<site>/api/v2/generic/incoming?token=<key>' -d summary='Disk full on db-1' -d details='/var at 98%' -d dedup=db-1-disk
+```
+
+## Use the module
+
+The root of this repository is the module. It makes no providers: the caller passes `aws` (the region of everything but CloudFront) and `aws.global` (`us-east-1`, CloudFront and its certificate). Every release of [`CHANGELOG.md`](CHANGELOG.md) is a tag `vX.Y.Z`; a site takes a newer version by a newer `version` (or `ref`), and Settings → Version shows the version of the module and the releases after it.
+
+```hcl
+module "oncall" {
+  source  = "Tozapid/oncall-serverless/aws"
+  version = "0.1.0"
+
+  providers = {
+    aws        = aws
+    aws.global = aws.global
+  }
+
+  name              = "oncall"
+  domain_name       = "oncall.example.com"
+  route53_zone_name = "example.com"
+  admin_email       = "you@example.com"
+  sender_address    = "alert@oncall.example.com"
+
+  sms_origination_identity   = "<phone number id>"
+  voice_origination_identity = "<phone number id>"
+  telegram_bot_token         = var.telegram_bot_token
+}
+```
+
+[`examples/production/main.tf`](examples/production/main.tf) is that with its providers and backend. The inputs:
+
+| Variable | Default | What it is |
+| --- | --- | --- |
+| `name` | — | Prefix of every resource name; bucket names add the account id |
+| `admin_email` | — | The first user, an administrator |
+| `admin_password` | `""` | Its permanent password; empty: Cognito mails a temporary one |
+| `domain_name`, `route53_zone_name` | `""` | The page's name and its public Route 53 zone; empty: the `*.cloudfront.net` address |
+| `sender_address` | `""` | From address of the alert mails and codes, on `domain_name`; empty: no email |
+| `ses_identity` | `true` | The module makes `domain_name` the SES identity (`ses.tf`); `false` when the caller manages it |
+| `sms_origination_identity` | `""` | Phone number, sender id or pool of End User Messaging for SMS; empty: no SMS |
+| `voice_origination_identity` | `""` | Phone number or pool that can make voice calls; empty: no calls |
+| `telegram_bot_token` | `""` | Token of a Telegram bot; empty: no Telegram |
+| `sns_topic_arns` | `[]` | SNS topics the channels may publish to; empty: no SNS channels (receiving needs nothing) |
+| `alert_retention_days`, `message_log_days` | `180`, `30` | How long closed alerts and the message log are kept |
+| `demo` | `false` | Public demo: the sign-in published and filled in, nothing sent, no password change or two-factor authentication, read-only administration |
+| `reset_delay_hours` | `0` | Hours after the first change that the demo is reset (`6` there); `0`: no reset |
+| `access_logs_bucket` | `""` | Bucket of the CloudFront access logs |
+| `releases_repository` | `Tozapid/terraform-aws-oncall-serverless` | The releases Settings → Version compares with; empty: no check |
+
+Slack channels and webhooks need nothing from the module. The zips of the functions are built at plan time in `.build/` of the root module.
+
+The domain needs a public Route 53 zone in the same account, where the module validates the certificate and writes the alias records. With `sender_address`, it makes `domain_name` an SES identity: Easy DKIM, a MAIL FROM domain `mail.<domain_name>` and DMARC, in the same zone. A new SES account is in the sandbox and mails only verified addresses: ask AWS for production access. Sign in with the temporary password Cognito mails to `admin_email` and invite the others in Settings → Users.
+
+### SMS and voice calls
+
+AWS End User Messaging (`pinpoint-sms-voice-v2`) sends them from an origination identity that you request in its console: a toll-free or 10DLC number for the United States, a long code or a sender id elsewhere. A number that can make voice calls serves both. The account starts in the SMS sandbox, which reaches only verified destination numbers, and with a monthly spending limit of $1: ask for production access and a higher limit. Every message and call is paid by the destination country.
+
+### Amazon SNS
+
+**Receiving.** Add a key of the type Amazon SNS to a service and subscribe its address to the topic:
+
+```bash
+aws sns subscribe --topic-arn <topic ARN> --protocol https --notification-endpoint '<address of the key>'
+```
+
+SNS sends the confirmation first; the function checks its signature and confirms the subscription by itself, and the key takes only that topic from then on. Each message is checked against the signature of SNS (the certificate comes only from `sns.<region>.amazonaws.com`), so a key whose address leaked still takes nothing but messages of its topic. What a message raises:
+
+| Message | Alert |
+| --- | --- |
+| A CloudWatch alarm | `ALARM` raises one per alarm, `OK` closes it, `INSUFFICIENT_DATA` does nothing |
+| An EventBridge event | its detail type and resources, the event as JSON in the details |
+| JSON with `summary` | as the generic API: `details`, `dedup`, `action=close` |
+| Any other text | the subject, or the first line, and the text |
+
+A topic in another account works as well: SNS delivers over HTTPS to any address. The module needs no setting for it.
+
+**Sending.** List the topics in `sns_topic_arns`; the role of the functions may publish only to those, and a channel takes only one of them. A step that targets the channel publishes each alert, and the channel also gets its acknowledgement and closing. The message is the JSON of a webhook (`type`, `text`, `alert` with its id, status, service and links) for SQS, Lambda and HTTPS subscribers, text for email and SMS subscribers, with the message attributes `type`, `status`, `service` and `alert` for subscription filters. A FIFO topic gets the alert as its message group. A topic in another account needs a topic policy that lets the role publish, and a topic encrypted with a customer managed KMS key needs that key to let the role use it.
+
+### Telegram
+
+Create a bot with [@BotFather](https://t.me/BotFather) and pass its token. A user writes `/start` to the bot and adds their chat id as a contact method; a group or channel the bot is in becomes a channel by its id or `@name`. The messages carry the buttons Acknowledge and Close.
+
+### The demo
+
+[`demo/`](demo) is the root module of the public demo: the module from `../` with `demo = true`, the published sign-in, the reset six hours after a change and no domain, so it answers at its CloudFront address and touches no DNS. The engine runs, but there is no SES identity, no SMS or voice number and no Telegram bot: each notification goes to the message log with the status `demo`. Point-in-time recovery is off, and the bucket goes with its content on `terraform destroy`.
+
+## Deploy
+
+### What you need
+
+1. An S3 bucket for Terraform state (the S3 backend with the native lockfile, Terraform 1.10+).
+2. The GitHub OIDC provider in the AWS account and a role for this repository that trusts only jobs of the GitHub environment `demo`. Its permissions: everything named with the `name` prefix (`s3:*` on `arn:aws:s3:::oncall-serverless-*`, the table, functions, roles with `iam:PassRole`, log groups, SSM parameters, EventBridge Scheduler groups and schedules), API Gateway, Cognito and CloudFront (their ids are generated), log delivery for API access logs, and the state objects under the state key prefix. The demo needs no ACM, Route 53, SES or End User Messaging; production adds them.
+3. In the GitHub repository: the environment `demo`, and the variables `AWS_ROLE_ARN` (the role) and `TF_STATE_BUCKET` (the state bucket). There are no secrets. Optionally `ACCESS_LOGS_BUCKET`.
+
+### GitHub Actions
+
+[`.github/workflows/terraform.yml`](.github/workflows/terraform.yml) only calls the shared workflow of [Tozapid/demo-ci-cd-skeleton](https://github.com/Tozapid/demo-ci-cd-skeleton), with `working_directory: demo`:
+
+- every push and pull request: `terraform fmt` and `terraform validate` of `demo/`, and with it of the module; the Lambda tests; the page's syntax check;
+- pull requests from this repository: `terraform plan` in the environment `demo`;
+- a preview of a pull request, by hand, as `oncall-serverless-pr<number>`;
+- a push to `main` or a manual run: plan and apply in the environment `demo`;
+- after `main` is deployed: the tag and the GitHub release of the newest `CHANGELOG.md` entry, once.
+
+The jobs get AWS credentials from GitHub's OIDC token: no AWS key is stored anywhere.
+
+### From a workstation
+
+```bash
+cd demo
+terraform init \
+  -backend-config="bucket=<state bucket>" \
+  -backend-config="key=terraform-aws-oncall-serverless/terraform.tfstate" \
+  -backend-config="region=eu-central-1"
+terraform apply
+```
+
+## Access and security
+
+- `/api/*` takes only a Cognito token (JWT authorizer); the Lambda also wants a verified email in it. Every signed-in user sees the whole team, as in GoAlert; a user's contact methods and rules are changed by that user or an administrator.
+- The public routes take a token of their own: `/api/v2/*` the integration key or the token of a heartbeat monitor, `/api/public/act` a link of a notification (valid 30 days, for one alert), `/api/calendar/*` a calendar token that the user can replace. Tokens are random 128-bit values.
+- A contact method is notified only after it is verified with a code sent to it, so nobody can send alerts to someone else's phone.
+- The Telegram token is an SSM SecureString; the functions may send mail only from `sender_address`.
+- The page builds its DOM itself and its content security policy allows scripts only from itself and two pinned jsDelivr packages with subresource integrity.
+
+## Tests
+
+```bash
+cd lambda && python3 -m unittest discover -v -p '*_test.py'
+```
+
+The tests use no network: DynamoDB, EventBridge Scheduler, Lambda and the senders are faked. They cover the times of rotations and schedules across daylight saving time, the escalation engine step by step, the API, the integrations and the reset of the demo.
+
+## Cost
+
+| Service | Test environment (demo) | Production, light use* |
+| --- | --- | --- |
+| Lambda, EventBridge Scheduler, API Gateway, Cognito, CloudFront | free allowances | free allowances |
+| DynamoDB on demand, S3, CloudWatch Logs | a few cents | a few cents |
+| SES | — | $0.10 per 1,000 mails |
+| SNS | — | the first million publishes a month free, then $0.50 a million; delivery to HTTPS free for the first 100,000 |
+| End User Messaging | — | per message and minute, by country (from under $0.01 to over $0.10 an SMS), and a monthly fee per phone number |
+| **Total** | **cents a month** | **under $1 a month plus SMS and calls** |
+
+\* A team of ten, a few dozen alerts a day. Telegram, Slack, webhooks and email cost nothing or next to nothing, so they are the cheap way to be woken up; SMS and calls are best kept for a later step. A WAF web ACL is left out on purpose: it alone would cost about $5–6 a month. Prices change; check the AWS pricing pages for your region.
+
+## Repository
+
+| Path | What it is |
+| --- | --- |
+| `lambda.tf`, `iam.tf`, `lambda/oncall.py` | The API and its permissions |
+| `lambda/store.py`, `lambda/oncall_time.py` | The table, and the times of rotations and schedules |
+| `engine.tf`, `lambda/engine.py`, `lambda/notify.py` | The escalation engine, its timers and the senders |
+| `lambda/ingest.py`, `lambda/sns_message.py` | The integrations: generic, Grafana, Alertmanager, SNS, and the signature of SNS |
+| `ses.tf` | The SES identity of `domain_name` (production with `sender_address`) |
+| `apigateway.tf`, `cognito.tf` | The API and the users |
+| `dynamodb.tf`, `s3.tf` | The table and the page bucket |
+| `cloudfront.tf`, `dns.tf`, `frontend.tf`, `web/` | The distribution, the domain, the page and its translations (`i18n.js`) |
+| `reset.tf`, `lambda/reset.py`, `seed/seed.json` | The reset of the demo and its examples |
+| `main.tf`, `terraform.tf`, `variables.tf`, `outputs.tf` | The module: its providers (`aws`, `aws.global`), inputs and outputs |
+| `demo/` | The public demo, a call of the module |
+| `examples/production/` | A starting point for production |
+
+## Limitations
+
+- No mobile app and no push notifications: Telegram is the free way to get an alert on a phone.
+- No two-way SMS: an SMS carries the link that acknowledges the alert, not a reply code.
+- No GraphQL API and no Mattermost, Twilio or OIDC sign-in, which GoAlert also has.
+- An EventBridge Scheduler timer fires within about a minute of its time; a wait is never shorter than 30 seconds.
+
+## License
+
+[MIT](LICENSE)
