@@ -1,0 +1,18 @@
+# Changelog
+
+## v0.1.0
+
+### Added
+
+- Alerts: raised by the integrations of a service, by a heartbeat monitor or by hand; unacknowledged, acknowledged or closed; deduplicated by a dedup key (or by summary and details), with a log of everything that happened to each. The list filters by status, service and favourite services and searches; several alerts are acknowledged, escalated or closed at once.
+- Services with an escalation policy, maintenance mode (1, 4 or 24 hours), favourites, integration keys and heartbeat monitors. The keys take what GoAlert's take: the generic API (`/api/v2/generic/incoming`), Grafana (`/api/v2/grafana/incoming`) and Prometheus Alertmanager (`/api/v2/prometheusalertmanager/incoming`); resolved alerts close by themselves.
+- Escalation policies: steps with a wait, targets (users, schedules, rotations, channels), repeats.
+- Rotations, hourly, daily or weekly, of any length, with a hand-off at a wall-clock time in their time zone, "make active" and the next shifts.
+- Schedules: rules by days and hours in their time zone (also over midnight) for users and rotations, overrides (add, remove, replace), a timeline of two weeks, and who is on call now.
+- Users with contact methods (email, SMS, voice calls, Telegram, webhook), verified by a code, and notification rules with a delay; status updates on acknowledge and close; a calendar subscription of their shifts (iCalendar).
+- Channels: Slack (incoming webhook), Telegram groups, webhooks and Amazon SNS topics (`sns_topic_arns`), as targets of a step; an SNS channel also gets the acknowledgement and closing of the alert.
+- Amazon SNS integration keys (`/api/v2/sns/incoming`): an HTTPS subscription confirms itself and binds the key to its topic; every message is checked by the signature of SNS. CloudWatch alarms raise and close alerts, EventBridge events and any text raise them.
+- Every notification carries a link that acknowledges or closes the alert without a sign-in.
+- The escalation engine (`engine.tf`, `lambda/engine.py`) runs only when something is due: a one-off timer of EventBridge Scheduler per alert and per heartbeat monitor.
+- Settings: language (English, Russian), password, two-factor authentication, users and the message log for administrators, and the version against the releases.
+- The public demo in `demo/`: the escalations run and send nothing, the message log shows what would have gone out, and six hours after a change everything goes back to the examples of `seed/seed.json`.
