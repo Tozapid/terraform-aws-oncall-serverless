@@ -68,9 +68,12 @@ def wipe_table():
 
 def wipe_timers():
     group = store.env("SCHEDULE_GROUP")
+    # The timer of the reset shares the group; it deletes itself when it has
+    # run, and a reset after a deploy leaves a waiting one alone.
+    keep = os.environ.get("RESET_SCHEDULE_NAME", "")
     names = []
     for page in store.scheduler().get_paginator("list_schedules").paginate(GroupName=group):
-        names.extend(item["Name"] for item in page.get("Schedules", []))
+        names.extend(item["Name"] for item in page.get("Schedules", []) if item["Name"] != keep)
     for name in names:
         store.clear_timer(name)
     return len(names)

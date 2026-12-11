@@ -58,7 +58,7 @@ flowchart LR
 | Email | SES, from `sender_address` on `domain_name` (Easy DKIM, MAIL FROM, DMARC) |
 | SMS and calls | AWS End User Messaging SMS and voice, from `sms_origination_identity` and `voice_origination_identity` |
 | Telegram | a bot of yours; its token is an SSM SecureString |
-| Demo reset | `lambda/reset.py`, a one-off EventBridge Scheduler schedule that the first change makes |
+| Demo reset | `lambda/reset.py`, a one-off EventBridge Scheduler schedule that the first change makes in the group of the stack, next to the timers of the engine; `terraform destroy` deletes it with the group |
 
 ### Escalation
 

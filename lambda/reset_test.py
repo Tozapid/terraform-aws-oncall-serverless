@@ -46,6 +46,17 @@ class ResetTest(unittest.TestCase):
             event = {"rawPath": f"/api/services/{service['id']}", "requestContext": {"http": {"method": "GET"}, "authorizer": {"jwt": {"claims": claims}}}}
             self.assertEqual(oncall.handler(event, None)["statusCode"], 200)
 
+    def test_the_reset_is_armed_in_the_group_and_outlives_a_wipe(self):
+        environment = {"RESET_SCHEDULE_NAME": "oncall-reset", "RESET_FUNCTION_ARN": "arn:aws:lambda:eu-central-1:1:function:oncall-reset",
+                       "RESET_ROLE_ARN": "arn:aws:iam::1:role/oncall-reset-scheduler"}
+        with mock.patch.dict(os.environ, environment), mock.patch.object(oncall, "_reset_armed_until", 0.0):
+            oncall.arm_reset("POST", 200)
+            self.assertEqual(self.scheduler.schedules["oncall-reset"]["GroupName"], "oncall")
+            self.assertEqual(self.scheduler.schedules["oncall-reset"]["ActionAfterCompletion"], "DELETE")
+            self.scheduler.create_schedule(Name="alert-1-step", GroupName="oncall")
+            self.assertEqual(reset.wipe_timers(), 1)
+            self.assertEqual(list(self.scheduler.schedules), ["oncall-reset"])
+
 
 if __name__ == "__main__":
     unittest.main()

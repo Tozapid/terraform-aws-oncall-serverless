@@ -162,6 +162,7 @@ resource "aws_lambda_function" "reset" {
       SITE_URL                = local.site_url
       DEMO                    = tostring(var.demo)
       SCHEDULE_GROUP          = local.schedule_group
+      RESET_SCHEDULE_NAME     = local.reset_schedule_name
       ENGINE_FUNCTION_ARN     = aws_lambda_function.engine.arn
       ENGINE_ROLE_ARN         = aws_iam_role.engine_scheduler.arn
       ALERT_RETENTION         = tostring(var.alert_retention_days)
