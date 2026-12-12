@@ -6,7 +6,7 @@ Everything is Terraform and AWS managed services: no servers and no database to 
 
 ## Demo
 
-The demo is deployed from [`demo/`](demo) by the CI; its address is in the summary of the last deploy.
+**<https://d36zd33mg2b11d.cloudfront.net>**
 
 Sign in with `demo@example.com` / `Demo-Password-1` (the fields are filled in for you).
 
