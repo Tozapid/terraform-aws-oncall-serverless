@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.1
+
+### Fixed
+
+- The timer of the demo reset (`<name>-reset`) is made in the schedule group of the stack instead of the `default` group, so that `terraform destroy` deletes a waiting one with the group; before, it stayed in the account until it ran against a deleted function. The reset still wipes the timers of the engine and leaves its own timer alone.
+
 ## v0.1.0
 
 ### Added

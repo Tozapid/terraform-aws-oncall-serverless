@@ -136,14 +136,16 @@ data "aws_iam_policy_document" "lambda" {
     resources = [aws_cognito_user_pool.main.arn]
   }
 
-  # The demo only: the first change starts the timer of the reset (reset.tf).
+  # The demo only: the first change starts the timer of the reset (reset.tf),
+  # in the group of the stack, so that destroying the stack deletes a waiting
+  # one with the group.
   dynamic "statement" {
     for_each = local.reset ? [1] : []
 
     content {
       sid       = "ScheduleTheReset"
       actions   = ["scheduler:CreateSchedule"]
-      resources = ["arn:aws:scheduler:${local.region}:${local.account_id}:schedule/default/${local.reset_schedule_name}"]
+      resources = ["arn:aws:scheduler:${local.region}:${local.account_id}:schedule/${local.schedule_group}/${local.reset_schedule_name}"]
     }
   }
 

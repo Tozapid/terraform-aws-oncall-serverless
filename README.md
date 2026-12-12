@@ -6,7 +6,7 @@ Everything is Terraform and AWS managed services: no servers and no database to 
 
 ## Demo
 
-The demo is deployed from [`demo/`](demo) by the CI; its address is in the summary of the last deploy.
+**<https://d36zd33mg2b11d.cloudfront.net>**
 
 Sign in with `demo@example.com` / `Demo-Password-1` (the fields are filled in for you).
 
@@ -58,7 +58,7 @@ flowchart LR
 | Email | SES, from `sender_address` on `domain_name` (Easy DKIM, MAIL FROM, DMARC) |
 | SMS and calls | AWS End User Messaging SMS and voice, from `sms_origination_identity` and `voice_origination_identity` |
 | Telegram | a bot of yours; its token is an SSM SecureString |
-| Demo reset | `lambda/reset.py`, a one-off EventBridge Scheduler schedule that the first change makes |
+| Demo reset | `lambda/reset.py`, a one-off EventBridge Scheduler schedule that the first change makes in the group of the stack, next to the timers of the engine; `terraform destroy` deletes it with the group |
 
 ### Escalation
 

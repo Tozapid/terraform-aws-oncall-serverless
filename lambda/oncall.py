@@ -1617,6 +1617,7 @@ def arm_reset(method, status):
     try:
         store.scheduler().create_schedule(
             Name=name,
+            GroupName=os.environ["SCHEDULE_GROUP"],
             ScheduleExpression="at(%s)" % at.strftime("%Y-%m-%dT%H:%M:%S"),
             ScheduleExpressionTimezone="UTC",
             FlexibleTimeWindow={"Mode": "OFF"},

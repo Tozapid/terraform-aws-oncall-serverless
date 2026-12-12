@@ -191,6 +191,16 @@ class FakeScheduler:
         self.deleted.append(Name)
         del self.schedules[Name]
 
+    def get_paginator(self, operation):
+        assert operation == "list_schedules"
+        fake = self
+
+        class Paginator:
+            def paginate(self, GroupName):
+                yield {"Schedules": [{"Name": name} for name, kwargs in fake.schedules.items() if kwargs.get("GroupName") == GroupName]}
+
+        return Paginator()
+
 
 class FakeLambda:
     def __init__(self):
