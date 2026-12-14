@@ -1683,6 +1683,9 @@
     // would lock out the next visitor.
     const sections = config.demo ? [["language", t("Language")]] : [["language", t("Language")], ["password", t("Password")], ["totp", t("Two-factor authentication")]];
     if (state.admin) sections.push(["users", t("Users")], ["messages", t("Messages")]);
+    // Backups of the whole site (backups.js): administrators, where the
+    // module has them on, and in the demo turned off.
+    if (state.admin && (config.backup || config.demo) && window.SiteBackups) sections.push(["backups", window.SiteBackups.title(I18n.lang)]);
     sections.push(["version", t("Version")]);
     let current = sections.some(([key]) => key === sectionKey) ? sectionKey : sections[0][0];
     const body = el("div", { class: "settings-body" });
@@ -1700,11 +1703,21 @@
         onclick: () => { current = key; draw(); },
       }, label)));
       body.replaceChildren();
-      ({ language: languageSection, password: passwordSection, totp: totpSection, users: accountsSection, messages: messagesSection, version: versionSection })[current](body);
+      ({ language: languageSection, password: passwordSection, totp: totpSection, users: accountsSection, messages: messagesSection, backups: backupsSection, version: versionSection })[current](body);
     }
     document.querySelector(".dialog-wrap")?.remove();
     document.body.append(wrap);
     draw();
+  }
+
+  function backupsSection(body) {
+    window.SiteBackups.render(body, {
+      apiBase: config.apiBase || "/api",
+      token: async () => (await currentSession()).getIdToken().getJwtToken(),
+      lang: I18n.lang,
+      demo: Boolean(config.demo),
+      contents: { table: true, users: true, files: [], ssm: "/<name>/" },
+    });
   }
 
   function languageSection(body) {

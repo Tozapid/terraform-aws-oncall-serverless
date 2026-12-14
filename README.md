@@ -128,6 +128,7 @@ module "oncall" {
 | `demo` | `false` | Public demo: the sign-in published and filled in, nothing sent, no password change or two-factor authentication, read-only administration |
 | `reset_delay_hours` | `0` | Hours after the first change that the demo is reset (`6` there); `0`: no reset |
 | `access_logs_bucket` | `""` | Bucket of the CloudFront access logs |
+| `site_backup` | `false` | Backups of the whole site to `<name>-backups-<account>` (see [Backups](#backups)) |
 | `releases_repository` | `Tozapid/terraform-aws-oncall-serverless` | The releases Settings → Version compares with; empty: no check |
 
 Slack channels and webhooks need nothing from the module. The zips of the functions are built at plan time in `.build/` of the root module.
@@ -197,6 +198,28 @@ terraform init \
   -backend-config="region=eu-central-1"
 terraform apply
 ```
+
+## Backups
+
+With `site_backup = true` (production; the demo shows the section turned off) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
+
+- the DynamoDB table, every item as DynamoDB JSON;
+- the Cognito users with their attributes, groups and two-factor state, and the groups (Cognito gives no passwords and no authenticator secrets);
+- the SSM parameters under `/<name>/`, those of the module and those put by hand, with their SecureString values.
+
+The function `<name>-site-backup` (`lambda/site_backup.py`, the same in every module of this family) runs on the EventBridge Scheduler schedule `<name>-site-backup`, every day at 03:00 UTC at first. Administrators change it in Settings → Backups: on or off, every few hours, every day, every week or every month, the time and the time zone, how many days to keep the backups and how many of the newest to keep whatever their age. The function rewrites the schedule, and Terraform leaves its time alone. After each backup it deletes the old ones and the file copies no backup lists any more. The section lists the backups with their state and size, takes one at once ("Back up now") and deletes one.
+
+A backup is put back by hand with [`scripts/restore_backup.py`](scripts/restore_backup.py) (Python 3 with boto3, the credentials of an administrator of the account). It restores only what it is told to:
+
+```bash
+scripts/restore_backup.py --bucket <name>-backups-<account> --list
+scripts/restore_backup.py --bucket <name>-backups-<account> --backup latest --dry-run \
+  --table <name> --wipe --ssm --pool <user pool id>
+```
+
+`--table` writes the items over those of the same key (`--wipe` first deletes those the backup does not have), `--ssm` overwrites the parameters, `--pool` makes the users and groups that are missing (Cognito mails them a temporary password; `--suppress-invitations` does not) and leaves existing users alone. A restored user signs in with a new password and pairs the authenticator again.
+
+The bucket costs what it stores: the table and the users are kilobytes to megabytes. A daily backup is a few seconds of Lambda.
 
 ## Access and security
 
