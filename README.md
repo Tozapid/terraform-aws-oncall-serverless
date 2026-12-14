@@ -209,7 +209,7 @@ With `site_backup = true` (production; the demo shows the section turned off) th
 
 The function `<name>-site-backup` (`lambda/site_backup.py`, the same in every module of this family) runs on the EventBridge Scheduler schedule `<name>-site-backup`, every day at 03:00 UTC at first. Administrators change it in Settings → Backups: on or off, every few hours, every day, every week or every month, the time and the time zone, how many days to keep the backups and how many of the newest to keep whatever their age. The function rewrites the schedule, and Terraform leaves its time alone. After each backup it deletes the old ones and the file copies no backup lists any more. The section lists the backups with their state and size, takes one at once ("Back up now") and deletes one.
 
-A backup is put back by hand with [`scripts/restore_backup.py`](scripts/restore_backup.py) (Python 3 with boto3, the credentials of an administrator of the account). It restores only what it is told to:
+Each backup names the version of the module it was made by (the column Version of the section, `version` in `manifest.json`): put it back into that version or a newer one, whose code reads the older records. A backup is put back by hand with [`scripts/restore_backup.py`](scripts/restore_backup.py) (Python 3 with boto3, the credentials of an administrator of the account). It restores only what it is told to:
 
 ```bash
 scripts/restore_backup.py --bucket <name>-backups-<account> --list

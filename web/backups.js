@@ -14,7 +14,7 @@
     en: {
       title: "Backups",
       intro: "The whole site is copied to its own S3 bucket: the database, the users and their groups, the users' files and the secret parameters. Files that did not change are not copied again.",
-      demo: "Backups are off in the demo: the backup variable of the module turns them on in production. This is how the settings look there.",
+      demo: "Backups are off in the demo: the site_backup variable of the module turns them on in production. This is how the settings look there.",
       bucket: "Bucket",
       contents: "What is saved",
       table: "database",
@@ -53,13 +53,15 @@
       runningState: "under way",
       broken: "broken",
       size: "New data",
+      version: "Version",
+      siteVersion: "Site version",
       items: "Records",
       people: "Users",
       fileCount: "Files",
       remove: "Delete",
       confirmRemove: "Delete the backup of {when}?",
       removed: "Deleted",
-      restore: "A backup is put back by hand with scripts/restore_backup.py of the module (README, Backups).",
+      restore: "A backup is put back by hand with scripts/restore_backup.py of the module (README, Backups), into the version it was made by or a newer one.",
       failedLoad: "The backups did not load",
       invalid: "Check the field: {field}",
       error: "Something went wrong",
@@ -68,7 +70,7 @@
     ru: {
       title: "Бекапы",
       intro: "Весь сайт копируется в его собственный бакет S3: база данных, пользователи и их группы, файлы пользователей и секретные параметры. Файлы, которые не менялись, повторно не копируются.",
-      demo: "В демо бекапы выключены: на проде их включает переменная backup модуля. Так там выглядят настройки.",
+      demo: "В демо бекапы выключены: на проде их включает переменная site_backup модуля. Так там выглядят настройки.",
       bucket: "Бакет",
       contents: "Что сохраняется",
       table: "база данных",
@@ -107,13 +109,15 @@
       runningState: "идёт",
       broken: "повреждён",
       size: "Новых данных",
+      version: "Версия",
+      siteVersion: "Версия сайта",
       items: "Записей",
       people: "Пользователей",
       fileCount: "Файлов",
       remove: "Удалить",
       confirmRemove: "Удалить бекап от {when}?",
       removed: "Удалено",
-      restore: "Восстанавливают бекап вручную скриптом scripts/restore_backup.py модуля (README, раздел Backups).",
+      restore: "Восстанавливают бекап вручную скриптом scripts/restore_backup.py модуля (README, раздел Backups) — в ту версию, которой он сделан, или новее.",
       failedLoad: "Бекапы не загрузились",
       invalid: "Проверьте поле: {field}",
       error: "Что-то пошло не так",
@@ -122,7 +126,7 @@
     fr: {
       title: "Sauvegardes",
       intro: "Tout le site est copié dans son propre bucket S3 : la base de données, les utilisateurs et leurs groupes, les fichiers des utilisateurs et les paramètres secrets. Les fichiers inchangés ne sont pas recopiés.",
-      demo: "Les sauvegardes sont désactivées dans la démo : la variable backup du module les active en production. Voici à quoi y ressemblent les réglages.",
+      demo: "Les sauvegardes sont désactivées dans la démo : la variable site_backup du module les active en production. Voici à quoi y ressemblent les réglages.",
       bucket: "Bucket",
       contents: "Ce qui est sauvegardé",
       table: "base de données",
@@ -161,13 +165,15 @@
       runningState: "en cours",
       broken: "endommagée",
       size: "Nouvelles données",
+      version: "Version",
+      siteVersion: "Version du site",
       items: "Enregistrements",
       people: "Utilisateurs",
       fileCount: "Fichiers",
       remove: "Supprimer",
       confirmRemove: "Supprimer la sauvegarde du {when} ?",
       removed: "Supprimée",
-      restore: "Une sauvegarde se restaure à la main avec scripts/restore_backup.py du module (README, Backups).",
+      restore: "Une sauvegarde se restaure à la main avec scripts/restore_backup.py du module (README, Backups), dans la version qui l'a faite ou une plus récente.",
       failedLoad: "Les sauvegardes ne se sont pas chargées",
       invalid: "Vérifiez le champ : {field}",
       error: "Une erreur s'est produite",
@@ -176,7 +182,7 @@
     it: {
       title: "Backup",
       intro: "L'intero sito viene copiato nel suo bucket S3: il database, gli utenti e i loro gruppi, i file degli utenti e i parametri segreti. I file non modificati non vengono ricopiati.",
-      demo: "Nella demo i backup sono disattivati: in produzione li attiva la variabile backup del modulo. Ecco come appaiono lì le impostazioni.",
+      demo: "Nella demo i backup sono disattivati: in produzione li attiva la variabile site_backup del modulo. Ecco come appaiono lì le impostazioni.",
       bucket: "Bucket",
       contents: "Cosa viene salvato",
       table: "database",
@@ -215,13 +221,15 @@
       runningState: "in corso",
       broken: "danneggiato",
       size: "Dati nuovi",
+      version: "Versione",
+      siteVersion: "Versione del sito",
       items: "Record",
       people: "Utenti",
       fileCount: "File",
       remove: "Elimina",
       confirmRemove: "Eliminare il backup del {when}?",
       removed: "Eliminato",
-      restore: "Un backup si ripristina a mano con scripts/restore_backup.py del modulo (README, Backups).",
+      restore: "Un backup si ripristina a mano con scripts/restore_backup.py del modulo (README, Backups), nella versione che lo ha creato o in una più recente.",
       failedLoad: "I backup non sono stati caricati",
       invalid: "Controlla il campo: {field}",
       error: "Qualcosa è andato storto",
@@ -379,9 +387,10 @@
         return node("span", { class: "badge " + kind }, label);
       };
       return node("div", { class: "table-wrap" }, node("table", { class: "site-backups-table" }, [
-        node("thead", {}, node("tr", {}, [t("when"), t("trigger"), t("status"), t("items"), t("people"), t("fileCount"), t("size"), ""].map((head) => node("th", {}, head)))),
+        node("thead", {}, node("tr", {}, [t("when"), t("version"), t("trigger"), t("status"), t("items"), t("people"), t("fileCount"), t("size"), ""].map((head) => node("th", {}, head)))),
         node("tbody", {}, items.map((item) => node("tr", {}, [
           node("td", {}, when(item.started)),
+          node("td", {}, item.version || "—"),
           node("td", {}, item.trigger === "manual" ? t("manual") : item.trigger === "scheduled" ? t("scheduled") : ""),
           node("td", { title: item.error || "" }, [badge(item.status)]),
           node("td", { class: "num" }, count(item.counts && item.counts.table)),
@@ -431,18 +440,20 @@
           load();
         },
       }, data.running ? t("running") : t("now"));
-      root.replaceChildren(
+      // replaceChildren would write a null out as the text "null".
+      root.replaceChildren(...[
         node("p", { class: "muted small" }, t("intro")),
         disabled ? node("p", { class: "site-backups-demo" }, t("demo")) : null,
         data.bucket ? node("p", { class: "small" }, [node("strong", {}, t("bucket") + ": "), node("code", {}, data.bucket)]) : null,
         what ? node("p", { class: "small" }, [node("strong", {}, t("contents") + ": "), what]) : null,
+        data.version ? node("p", { class: "small" }, [node("strong", {}, t("siteVersion") + ": "), data.version]) : null,
         form(data.settings || DEFAULTS, disabled),
         node("div", { class: "site-backups-actions" }, [now]),
         notice,
         node("h4", {}, t("list")),
         table(data.backups || [], data.running),
         node("p", { class: "muted small" }, t("restore")),
-      );
+      ].filter(Boolean));
       clearTimeout(timer);
       // While a backup runs the list is read again, until it is over.
       if (data.running && root.isConnected) timer = setTimeout(load, 5000);
@@ -458,7 +469,7 @@
     }
 
     if (options.demo) {
-      draw({ settings: DEFAULTS, backups: [], contents: options.contents || {} }, true);
+      draw({ settings: DEFAULTS, backups: [], contents: options.contents || {}, version: options.version }, true);
       return;
     }
     root.append(node("p", { class: "muted" }, "…"));

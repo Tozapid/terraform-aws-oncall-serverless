@@ -1716,7 +1716,7 @@
       token: async () => (await currentSession()).getIdToken().getJwtToken(),
       lang: I18n.lang,
       demo: Boolean(config.demo),
-      contents: { table: true, users: true, files: [], ssm: "/<name>/" },
+      contents: config.backupContents || {},
     });
   }
 

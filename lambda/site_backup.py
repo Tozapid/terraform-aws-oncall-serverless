@@ -15,6 +15,8 @@ next:
                   SSE-KMS).
   ADMIN_GROUP     the Cognito group that may see and change the backups;
   ADMIN_EMAIL     or, on a site of one user without groups, that user.
+  APP_VERSION     the version of the module, kept in each backup: a backup
+                  is put back into the version it came from, or a newer one.
   SCHEDULE_NAME, SCHEDULE_GROUP
                   the EventBridge Scheduler schedule that starts the backup;
                   the settings rewrite its time.
@@ -273,6 +275,7 @@ def start(trigger):
         "id": backup_id,
         "status": "running",
         "trigger": trigger,
+        "version": env("APP_VERSION"),
         "started": iso(now()),
         "parts": {},
         "counts": {},
@@ -516,7 +519,7 @@ def is_admin(event):
 
 
 def summary(manifest):
-    return {key: manifest.get(key) for key in ("id", "status", "trigger", "started", "finished", "bytes", "counts", "error")}
+    return {key: manifest.get(key) for key in ("id", "status", "trigger", "version", "started", "finished", "bytes", "counts", "error")}
 
 
 def api(event):
@@ -533,6 +536,7 @@ def api(event):
             "running": held.get("id"),
             "backups": [summary(item) for item in manifests()],
             "bucket": bucket(),
+            "version": env("APP_VERSION"),
             "contents": {
                 "table": bool(env("TABLE_NAME")),
                 "users": bool(env("USER_POOL_ID")),

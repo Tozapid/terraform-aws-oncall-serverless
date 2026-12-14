@@ -15,6 +15,9 @@ read the backup bucket and write what is restored).
   restore_backup.py --bucket ... --backup 20261214T030000Z \\
       --table <table> --files files=<files bucket> --ssm --pool <user pool id>
 
+Each backup names the version of the module it was made by: put it back
+into that version, or a newer one, whose code reads the older records.
+
 Only what is named is restored. The table and the files are written over
 the items and objects of the same key; --wipe first deletes the items of the
 table that the backup does not have. Parameters are overwritten. Users that
@@ -61,7 +64,7 @@ def show(s3, bucket):
             print(backup_id, "no manifest")
             continue
         counts = ", ".join("%s %s" % pair for pair in sorted(item.get("counts", {}).items()))
-        print(backup_id, item.get("status"), item.get("trigger") or "", counts, item.get("error") or "")
+        print(backup_id, item.get("status"), item.get("version") or "?", item.get("trigger") or "", counts, item.get("error") or "")
 
 
 def restore_table(session, s3, bucket, backup_id, table, wipe, dry):
@@ -193,7 +196,7 @@ def main(argv=None):
     info = manifest(s3, args.bucket, backup_id)
     if info.get("status") != "done":
         parser.error("backup %s is %s, not done" % (backup_id, info.get("status")))
-    print("backup %s, started %s" % (backup_id, info.get("started")))
+    print("backup %s of version %s, started %s" % (backup_id, info.get("version") or "?", info.get("started")))
     targets = dict(item.split("=", 1) for item in args.files)
     if not (args.table or targets or args.ssm or args.pool):
         parser.error("name what to restore: --table, --files, --ssm, --pool")
