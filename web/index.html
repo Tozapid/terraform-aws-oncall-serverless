@@ -8,9 +8,11 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/backups.css">
+  <link rel="stylesheet" href="/loading.css">
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><div class="page-loading"><span class="net-spinner"></span></div></div>
+  <script src="/loading.js"></script>
   <script src="/config.js"></script>
   <script src="/i18n.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.15/dist/amazon-cognito-identity.min.js" integrity="sha384-tmLe+My/drouBT8LDBDX54/GtvpwceGWUwRKXHJfWra2DlJ/598zVtizduWyMqz5" crossorigin="anonymous"></script>
