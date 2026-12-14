@@ -30,11 +30,13 @@ resource "aws_s3_object" "config" {
   content = templatefile("${path.module}/web/config.js.tftpl", {
     # The settings show the backups (site-backup.tf) where they are on, and in
     # the demo, turned off.
-    backup       = jsonencode(local.site_backup)
-    region       = local.region
-    user_pool_id = aws_cognito_user_pool.main.id
-    client_id    = aws_cognito_user_pool_client.web.id
-    domain       = local.site_host
+    backup = jsonencode(local.site_backup)
+    # What the backups hold, for the settings; the demo shows them too.
+    backup_contents = jsonencode({ table = true, users = true, files = keys(local.site_backup_files), ssm = "/${local.name}/" })
+    region          = local.region
+    user_pool_id    = aws_cognito_user_pool.main.id
+    client_id       = aws_cognito_user_pool_client.web.id
+    domain          = local.site_host
     # The ways out the contact methods and channels may use.
     channels = jsonencode({
       email    = local.email || var.demo

@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.3.0
+
+### Added
+
+- Each backup names the version of the module that made it (`version` in `manifest.json`, `APP_VERSION` of the function `<name>-site-backup`): Settings → Backups shows it in the column Version and the version of the site above the settings, and `scripts/restore_backup.py` prints it in `--list` and before a restore. A backup goes back into that version or a newer one.
+
+### Fixed
+
+- Settings → Backups showed the word null where the demo note was not shown.
+- The section names the SSM path and the file buckets of the stack itself, which `config.js` now carries (`backupContents`), instead of `/<name>/`.
+
 ## v0.2.0
 
 ### Added

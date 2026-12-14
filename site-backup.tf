@@ -260,6 +260,7 @@ resource "aws_lambda_function" "site_backup" {
       ADMIN_GROUP         = aws_cognito_user_group.admins.name
       SCHEDULE_NAME       = local.site_backup_schedule_name
       SCHEDULE_GROUP      = "default"
+      APP_VERSION         = local.version
     }
   }
 

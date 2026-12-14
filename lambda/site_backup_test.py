@@ -146,6 +146,7 @@ ENV = {
     "SCHEDULE_NAME": "site-backup",
     "SCHEDULE_GROUP": "default",
     "AWS_LAMBDA_FUNCTION_NAME": "site-backup",
+    "APP_VERSION": "v1.2.3",
 }
 
 
@@ -186,6 +187,7 @@ class BackupTest(unittest.TestCase):
         backup_id = self.backup()
         manifest = self.stored("backups/%s/manifest.json" % backup_id)
         self.assertEqual(manifest["status"], "done")
+        self.assertEqual(manifest["version"], "v1.2.3")
         self.assertEqual(manifest["counts"]["table"], 1)
         self.assertEqual(manifest["counts"]["users"], 1)
         self.assertEqual(manifest["counts"]["ssm"], 2)
@@ -312,6 +314,8 @@ class BackupTest(unittest.TestCase):
         site_backup.handler(self.lam.calls[-1], Context())
         listed = json.loads(site_backup.handler(request("GET", "/api/backups"), None)["body"])
         self.assertEqual([item["id"] for item in listed["backups"]], [backup_id])
+        self.assertEqual(listed["backups"][0]["version"], "v1.2.3")
+        self.assertEqual(listed["version"], "v1.2.3")
         self.assertEqual(listed["contents"]["files"], ["files"])
         answer = site_backup.handler(request("DELETE", "/api/backups/%s" % backup_id), None)
         self.assertEqual(answer["statusCode"], 200)
