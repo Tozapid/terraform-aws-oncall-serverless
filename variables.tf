@@ -119,3 +119,9 @@ variable "access_logs_bucket" {
   default     = ""
   description = "Bucket that the access logs of the distribution go to, under cloudfront/<name>/, such as the logs_bucket of an overview of the account (Tozapid/terraform-aws-account-serverless). Its policy has to let delivery.logs.amazonaws.com write there. Empty: no access logs."
 }
+
+variable "site_backup" {
+  type        = bool
+  default     = false
+  description = "Backups of the whole site to a bucket of the module, <name>-backups-<account>: the table, the users, the files and the SSM parameters under /<name>/ (site-backup.tf). How often, when and how long to keep them, the administrators set on the page (Settings → Backups). For production; the demo shows the settings turned off."
+}
