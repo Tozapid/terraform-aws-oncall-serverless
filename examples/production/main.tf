@@ -1,5 +1,5 @@
 # Production: your own domain, mail through SES, optionally SMS, voice calls
-# and Telegram, no public sign-in and no reset. Pin the module to a release;
+# and Telegram, no public sign-in. Pin the module to a release;
 # a newer release is a change of version.
 terraform {
   required_version = ">= 1.10.0"

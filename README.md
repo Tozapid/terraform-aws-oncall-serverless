@@ -8,9 +8,7 @@ Everything is Terraform and AWS managed services: no servers and no database to 
 
 **<https://d36zd33mg2b11d.cloudfront.net>**
 
-Sign in with `demo@example.com` / `Demo-Password-1` (the fields are filled in for you).
-
-The demo team, its services, schedules and alerts are made up. Everything on the page works: raise, acknowledge, escalate and close alerts, edit services, policies, rotations, schedules and overrides, add contact methods and notification rules. **The escalations run, but nothing is sent**: Settings → Messages shows every notification that would have gone out, and to whom. A verification code is shown there as well, so a contact method can be verified. The integration addresses take alerts as in production. The demo is public and goes back to its initial state **six hours after the first change** (a demo nobody changes is not reset): the table and the timers are wiped, the examples of [`seed/seed.json`](seed/seed.json) are written again with their times moved to now, the demo password is put back and any other user is deleted. Changing the password and two-factor authentication are hidden in the demo, so no visitor can lock the others out.
+The demo is **static files**: the real page of [`web/`](web) with no server behind it, so nothing has to wake up and no sign-in is asked. Raise an alert and watch it walk its escalation policy, acknowledge, close and escalate, change services, policies, rotations and schedules, add an override, edit the contact methods, switch the language: the answers of the API, the escalations and who is on call are worked out in your browser ([`demo/web/api.js`](demo/web/api.js)) over the examples of [`seed/seed.json`](seed/seed.json). **Nothing is sent**: the message log in the settings shows what would have gone out. The addresses of the integration keys, heartbeat monitors and calendars are there to look at; nothing answers them. What you change stays in your browser; **Start over** at the bottom of the page brings the examples back. Every section of the settings is there to look at and click through: the password, two-factor authentication and the backups answer "Not available in the demo" to a change.
 
 ## Features
 
@@ -25,7 +23,7 @@ The demo team, its services, schedules and alerts are made up. Everything on the
 - **Users**: contact methods (email, SMS, voice call, Telegram, webhook), each verified by a code; **notification rules** with a delay ("SMS at once, a call after 5 minutes"); status updates when an alert they were told about is acknowledged or closed; a **calendar subscription** of their shifts for Google, Apple or Outlook; who is on call now.
 - **Channels**: Slack (an incoming webhook), Telegram groups, webhooks and Amazon SNS topics, as targets of a step. An SNS channel also gets the acknowledgement and the closing of each alert it was sent.
 - **A link in every notification** acknowledges or closes the alert without a sign-in; the Telegram messages carry the buttons.
-- **Settings**: language (English, Russian), password, two-factor authentication (TOTP), and for administrators the users (invite, administrator, new password, reset of 2FA, disable, delete) and the message log; the version and the releases after it.
+- **Settings**: language (English, Russian), password and two-factor authentication (TOTP), and for administrators the users (invite, administrator, new password, reset of 2FA, disable, delete) and the message log; the version and the releases after it.
 
 ## How it works
 
@@ -45,7 +43,6 @@ flowchart LR
   E --> TG[Telegram, Slack, webhooks]
   E -->|Publish| SNSO[SNS topics]
   SNSI[SNS topic: CloudWatch, EventBridge] -->|HTTPS subscription| API
-  EB2[EventBridge Scheduler, demo only, after a change] --> R[Lambda: reset]
 ```
 
 | Part | Service |
@@ -58,7 +55,6 @@ flowchart LR
 | Email | SES, from `sender_address` on `domain_name` (Easy DKIM, MAIL FROM, DMARC) |
 | SMS and calls | AWS End User Messaging SMS and voice, from `sms_origination_identity` and `voice_origination_identity` |
 | Telegram | a bot of yours; its token is an SSM SecureString |
-| Demo reset | `lambda/reset.py`, a one-off EventBridge Scheduler schedule that the first change makes in the group of the stack, next to the timers of the engine; `terraform destroy` deletes it with the group |
 
 ### Escalation
 
@@ -126,7 +122,6 @@ module "oncall" {
 | `sns_topic_arns` | `[]` | SNS topics the channels may publish to; empty: no SNS channels (receiving needs nothing) |
 | `alert_retention_days`, `message_log_days` | `180`, `30` | How long closed alerts and the message log are kept |
 | `demo` | `false` | Public demo: the sign-in published and filled in, nothing sent, no password change or two-factor authentication, read-only administration |
-| `reset_delay_hours` | `0` | Hours after the first change that the demo is reset (`6` there); `0`: no reset |
 | `access_logs_bucket` | `""` | Bucket of the CloudFront access logs |
 | `site_backup` | `false` | Backups of the whole site to `<name>-backups-<account>` (see [Backups](#backups)) |
 | `releases_repository` | `Tozapid/terraform-aws-oncall-serverless` | The releases Settings → Version compares with; empty: no check |
@@ -166,7 +161,11 @@ Create a bot with [@BotFather](https://t.me/BotFather) and pass its token. A use
 
 ### The demo
 
-[`demo/`](demo) is the root module of the public demo: the module from `../` with `demo = true`, the published sign-in, the reset six hours after a change and no domain, so it answers at its CloudFront address and touches no DNS. The engine runs, but there is no SES identity, no SMS or voice number and no Telegram bot: each notification goes to the message log with the status `demo`. Point-in-time recovery is off, and the bucket goes with its content on `terraform destroy`.
+[`demo/`](demo) is the root module of the public demo, and it does **not** deploy the module: only a private bucket and a CloudFront distribution (`demo/site.tf`) at its CloudFront address. It serves `web/` as it is, with two changes: `index.html` loads `demo/web/kit.js` and `demo/web/api.js` in place of the Cognito library, and `config.js` carries the examples. `kit.js`, the same in every `*-serverless` module, stands in for the sign-in, answers `/api` and keeps the changes in the browser; `api.js` holds the rules of this API. **A change of the API that the page relies on goes into `demo/web/api.js` too.** No Lambda, API Gateway, Cognito or DynamoDB.
+
+The demo used to be the module itself. `demo/moved.tf` keeps its bucket and distribution, and so its address; the rest is destroyed. The CI refuses a plan that destroys a data bucket, the table or the user pool, so the first apply after this change is done by hand ([From a workstation](#from-a-workstation)).
+
+The module keeps the input `demo` for anyone who wants a public demo with a server; nothing resets its data.
 
 ## Deploy
 
@@ -180,7 +179,7 @@ Create a bot with [@BotFather](https://t.me/BotFather) and pass its token. A use
 
 [`.github/workflows/terraform.yml`](.github/workflows/terraform.yml) only calls the shared workflow of [Tozapid/demo-ci-cd-skeleton](https://github.com/Tozapid/demo-ci-cd-skeleton), with `working_directory: demo`:
 
-- every push and pull request: `terraform fmt` and `terraform validate` of `demo/`, and with it of the module; the Lambda tests; the page's syntax check;
+- every push and pull request: `terraform fmt` and `terraform validate` of `demo/` and, through `tests/module/`, of the module; the Lambda tests; the page's syntax check;
 - pull requests from this repository: `terraform plan` in the environment `demo`;
 - a preview of a pull request, by hand, as `oncall-serverless-pr<number>`;
 - a push to `main` or a manual run: plan and apply in the environment `demo`;
@@ -201,7 +200,7 @@ terraform apply
 
 ## Backups
 
-With `site_backup = true` (production; the demo shows the section turned off) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
+With `site_backup = true` (production; the demo shows the section with made-up backups) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
 
 - the DynamoDB table, every item as DynamoDB JSON;
 - the Cognito users with their attributes, groups and two-factor state, and the groups (Cognito gives no passwords and no authenticator secrets);
@@ -238,18 +237,18 @@ The bucket costs what it stores: the table and the users are kilobytes to megaby
 cd lambda && python3 -m unittest discover -v -p '*_test.py'
 ```
 
-The tests use no network: DynamoDB, EventBridge Scheduler, Lambda and the senders are faked. They cover the times of rotations and schedules across daylight saving time, the escalation engine step by step, the API, the integrations and the reset of the demo.
+The tests use no network: DynamoDB, EventBridge Scheduler, Lambda and the senders are faked. They cover the times of rotations and schedules across daylight saving time, the escalation engine step by step, the API, the integrations and the examples of the static demo.
 
 ## Cost
 
 | Service | Test environment (demo) | Production, light use* |
 | --- | --- | --- |
-| Lambda, EventBridge Scheduler, API Gateway, Cognito, CloudFront | free allowances | free allowances |
-| DynamoDB on demand, S3, CloudWatch Logs | a few cents | a few cents |
+| Lambda, EventBridge Scheduler, API Gateway, Cognito, CloudFront | — | free allowances |
+| DynamoDB on demand, S3, CloudWatch Logs | — | a few cents |
 | SES | — | $0.10 per 1,000 mails |
 | SNS | — | the first million publishes a month free, then $0.50 a million; delivery to HTTPS free for the first 100,000 |
 | End User Messaging | — | per message and minute, by country (from under $0.01 to over $0.10 an SMS), and a monthly fee per phone number |
-| **Total** | **cents a month** | **under $1 a month plus SMS and calls** |
+| **Total** | **under $0.01 a month** | **under $1 a month plus SMS and calls** |
 
 \* A team of ten, a few dozen alerts a day. Telegram, Slack, webhooks and email cost nothing or next to nothing, so they are the cheap way to be woken up; SMS and calls are best kept for a later step. A WAF web ACL is left out on purpose: it alone would cost about $5–6 a month. Prices change; check the AWS pricing pages for your region.
 
@@ -265,9 +264,10 @@ The tests use no network: DynamoDB, EventBridge Scheduler, Lambda and the sender
 | `apigateway.tf`, `cognito.tf` | The API and the users |
 | `dynamodb.tf`, `s3.tf` | The table and the page bucket |
 | `cloudfront.tf`, `dns.tf`, `frontend.tf`, `web/` | The distribution, the domain, the page and its translations (`i18n.js`) |
-| `reset.tf`, `lambda/reset.py`, `seed/seed.json` | The reset of the demo and its examples |
+| `seed/seed.json` | The examples of the static demo |
 | `main.tf`, `terraform.tf`, `variables.tf`, `outputs.tf` | The module: its providers (`aws`, `aws.global`), inputs and outputs |
-| `demo/` | The public demo, a call of the module |
+| `demo/` | The public demo: static files, with `demo/web/` in place of the API |
+| `tests/module/` | A call of the module for `terraform validate` in the CI |
 | `examples/production/` | A starting point for production |
 
 ## Limitations

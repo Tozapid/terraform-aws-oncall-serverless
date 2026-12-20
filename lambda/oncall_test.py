@@ -3,6 +3,7 @@ import json
 import os
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest import mock
 
 import fakes
@@ -286,6 +287,61 @@ class IngestTest(unittest.TestCase):
 
     def test_token_from_the_header(self):
         self.assertEqual(ingest.token_of({"headers": {"Authorization": "Bearer abc"}}), "abc")
+
+
+class SeedTest(unittest.TestCase):
+    """The examples of the static demo (seed/seed.json), which the browser
+    keeps: the API takes them all, and every reference has its item."""
+
+    def setUp(self):
+        fakes.install()
+        demo = mock.patch.dict(os.environ, {"DEMO": "true"})
+        demo.start()
+        self.addCleanup(demo.stop)
+
+    def created(self, path, body, user=ME):
+        status, item = call("POST", path, body, user=user, admin=True)
+        self.assertEqual(status, 201, (path, body, item))
+        return item
+
+    def test_the_api_takes_every_example(self):
+        seed = json.loads((Path(__file__).parent.parent / "seed" / "seed.json").read_text(encoding="utf-8").replace("{demo}", ME))
+        ids = {}
+
+        def target(item):
+            return {"type": item["type"], "id": item["key"] if item["type"] == "user" else ids[item["type"], item["key"]]}
+
+        for user in seed["users"]:
+            self.assertEqual(call("GET", "/api/me", user=user["email"])[0], 200)
+            base = f"/api/users/{user['email']}"
+            methods = [self.created(base + "/methods", method)["id"] for method in user["methods"]]
+            for rule in user["rules"]:
+                self.created(base + "/rules", {"cm": methods[rule["method"]], "delay": rule["delay"]})
+        for item in seed["channels"]:
+            ids["channel", item["key"]] = self.created("/api/channels", item)["id"]
+        for item in seed["rotations"]:
+            self.assertIsInstance(item["start_days"], int)
+            ids["rotation", item["key"]] = self.created("/api/rotations", {**item, "start": f"2026-01-05T{item['start_time']}"})["id"]
+        for item in seed["schedules"]:
+            rules = [{**rule, "target": target(rule["target"])} for rule in item["rules"]]
+            ids["schedule", item["key"]] = self.created("/api/schedules", {**item, "rules": rules})["id"]
+            for one in item["overrides"]:
+                start, end = (store.iso(store.now() + timedelta(hours=one[key])) for key in ("start_hours", "end_hours"))
+                self.created(f"/api/schedules/{ids['schedule', item['key']]}/overrides", {**one, "start": start, "end": end})
+        for item in seed["policies"]:
+            steps = [{**step, "targets": [target(one) for one in step["targets"]]} for step in item["steps"]]
+            ids["policy", item["key"]] = self.created("/api/policies", {**item, "steps": steps})["id"]
+        for item in seed["services"]:
+            service = self.created("/api/services", {**item, "policy": ids["policy", item["policy"]]})["id"]
+            ids["service", item["key"]] = service
+            for part in ("keys", "heartbeats"):
+                for one in item[part]:
+                    self.created(f"/api/services/{service}/{part}", one)
+        for item in seed["alerts"]:
+            self.created("/api/alerts", {**item, "service": ids["service", item["service"]]})
+            self.assertIn(item["status"], ("triggered", "acked", "closed"))
+            if item["status"] != "triggered":
+                self.assertIn(item["by"], [user["email"] for user in seed["users"]])
 
 
 if __name__ == "__main__":

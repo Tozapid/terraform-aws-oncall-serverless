@@ -6,6 +6,10 @@
 // A link of a notification (#/act/<token>) opens without a sign-in.
 (function () {
   const config = window.ONCALL_CONFIG || {};
+  // Visitors of a demo with a server share one account: none may change its
+  // password or lock it behind their own authenticator app. The static demo
+  // shows every section; its answers refuse what it cannot do.
+  const shared = config.demo && !config.demo.static;
   const I18n = window.OncallI18n;
   const t = I18n.t;
   const root = document.getElementById("root");
@@ -57,9 +61,11 @@
       if (key === "class") node.className = value;
       else if (key.startsWith("on") && typeof value === "function") node.addEventListener(key.slice(2), value);
       else if (key === "value") node.value = value;
+      // The policy of the page refuses a style attribute, but not this.
+      else if (key === "style") node.style.cssText = value;
       else node.setAttribute(key, value === true ? "" : value);
     });
-    [].concat(children == null ? [] : children).forEach((child) => {
+    [children].flat(2).forEach((child) => {
       if (child == null || child === false) return;
       node.append(child.nodeType ? child : document.createTextNode(String(child)));
     });
@@ -348,10 +354,7 @@
       el("img", { class: "login-mark", src: "/favicon.svg", alt: "" }),
       el("h1", {}, t("On call")),
       el("p", { class: "lede" }, t("Alerts, escalations and who is on call.")),
-      demo.email ? el("p", { class: "demo-note" }, [
-        t("Demo: {email} / {password}.", { email: demo.email, password: demo.password }),
-        demo.reset ? " " + t("{hours} h after a change everything goes back to the examples.", { hours: demo.reset }) : "",
-      ]) : null,
+      demo.email ? el("p", { class: "demo-note" }, t("Demo: {email} / {password}.", { email: demo.email, password: demo.password })) : null,
       el("form", {
         onsubmit: (event) => {
           event.preventDefault();
@@ -1424,7 +1427,7 @@
       })) : empty(t("Nobody found.")));
     }
     fill(main, [
-      header(t("Users"), state.admin && !config.demo ? [el("button", { type: "button", class: "primary", onclick: () => showSettings("users") }, [icon("plus"), t("Invite")])] : []),
+      header(t("Users"), state.admin && !shared ? [el("button", { type: "button", class: "primary", onclick: () => showSettings("users") }, [icon("plus"), t("Invite")])] : []),
       el("div", { class: "toolbar" }, [search, el("label", { class: "check" }, [onlyNow, t("On call now")])]),
       body,
     ]);
@@ -1679,12 +1682,11 @@
     } catch (error) {
       // Offline or signed out: show what the current session allows.
     }
-    // The demo shares one administrator: a password or 2FA changed in Cognito
-    // would lock out the next visitor.
-    const sections = config.demo ? [["language", t("Language")]] : [["language", t("Language")], ["password", t("Password")], ["totp", t("Two-factor authentication")]];
+    const sections = [["language", t("Language")]];
+    if (!shared) sections.push(["security", t("Password and 2FA")]);
     if (state.admin) sections.push(["users", t("Users")], ["messages", t("Messages")]);
     // Backups of the whole site (backups.js): administrators, where the
-    // module has them on, and in the demo turned off.
+    // module has them on, and in a demo.
     if (state.admin && (config.backup || config.demo) && window.SiteBackups) sections.push(["backups", window.SiteBackups.title(I18n.lang)]);
     sections.push(["version", t("Version")]);
     let current = sections.some(([key]) => key === sectionKey) ? sectionKey : sections[0][0];
@@ -1703,7 +1705,7 @@
         onclick: () => { current = key; draw(); },
       }, label)));
       body.replaceChildren();
-      ({ language: languageSection, password: passwordSection, totp: totpSection, users: accountsSection, messages: messagesSection, backups: backupsSection, version: versionSection })[current](body);
+      ({ language: languageSection, security: securitySection, users: accountsSection, messages: messagesSection, backups: backupsSection, version: versionSection })[current](body);
     }
     document.querySelector(".dialog-wrap")?.remove();
     document.body.append(wrap);
@@ -1715,13 +1717,24 @@
       apiBase: config.apiBase || "/api",
       token: async () => (await currentSession()).getIdToken().getJwtToken(),
       lang: I18n.lang,
-      demo: Boolean(config.demo),
+      demo: Boolean(shared),
       contents: config.backupContents || {},
     });
   }
 
   function languageSection(body) {
     body.append(languagePicker());
+  }
+
+  function securitySection(body) {
+    const password = el("div");
+    const totp = el("div");
+    body.append(
+      el("section", { class: "settings-group" }, [el("h3", {}, t("Password")), password]),
+      el("section", { class: "settings-group" }, [el("h3", {}, t("Two-factor authentication")), totp]),
+    );
+    passwordSection(password);
+    totpSection(totp);
   }
 
   function passwordSection(body) {
@@ -1866,7 +1879,7 @@
     const email = el("input", { type: "email", required: true, placeholder: "name@example.com", "aria-label": t("Email") });
     const name = el("input", { type: "text", maxlength: "100", placeholder: t("Name"), "aria-label": t("Name") });
     const admin = el("input", { type: "checkbox" });
-    const invite = config.demo ? el("p", { class: "demo-note" }, t("In the demo the users can be looked at, not changed.")) : el("form", {
+    const invite = shared ? el("p", { class: "demo-note" }, t("In the demo the users can be looked at, not changed.")) : el("form", {
       class: "invite",
       onsubmit: async (event) => {
         event.preventDefault();
@@ -1922,11 +1935,11 @@
           el("td", {}, user.enabled ? statuses[user.status] || user.status : t("disabled")),
           el("td", { class: user.mfa ? "" : "muted" }, [el("span", { class: "narrow-only" }, "2FA: "), user.mfa ? t("on") : t("off")]),
           el("td", {}, el("label", { class: "admin-toggle" }, [
-            el("input", { type: "checkbox", checked: user.admin, disabled: user.self || config.demo, "aria-label": t("Administrator {email}", { email: user.email }),
+            el("input", { type: "checkbox", checked: user.admin, disabled: user.self || shared, "aria-label": t("Administrator {email}", { email: user.email }),
               onchange: (event) => change(user, { admin: event.target.checked }) }),
             el("span", { class: "narrow-only" }, t("administrator")),
           ])),
-          el("td", { class: "row-actions" }, user.self || config.demo ? null : [
+          el("td", { class: "row-actions" }, user.self || shared ? null : [
             el("button", { type: "button", onclick: () => change(user, { reset_password: true }, t("Give {email} a new temporary password? The old one stops working.", { email: user.email })) }, t("New password")),
             user.mfa ? el("button", { type: "button", onclick: () => change(user, { reset_mfa: true }, t("Reset two-factor authentication of {email}?", { email: user.email })) }, t("Reset 2FA")) : null,
             el("button", { type: "button", onclick: () => change(user, { enabled: !user.enabled }) }, user.enabled ? t("Disable") : t("Enable")),
