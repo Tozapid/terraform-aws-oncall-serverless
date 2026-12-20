@@ -102,7 +102,6 @@ def handler(event, context):
         else:
             logger.exception("unhandled")
             result = response(500, {"error": "Internal error", "code": "internal"})
-    arm_reset(method, result["statusCode"])
     logger.info("%s %s -> %s", method, event.get("rawPath"), result["statusCode"])
     return result
 
@@ -1599,35 +1598,3 @@ def release_notes(value):
     parser.close()
     lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
     return "\n".join(line for line in lines if line)
-
-
-# The demo reset (reset.tf): the first change through the API starts a one-off
-# schedule of EventBridge Scheduler, which calls the reset function
-# RESET_DELAY_HOURS later and then deletes itself; while it waits, further
-# changes start none. A demo nobody changes is not reset at all.
-_reset_armed_until = 0.0
-
-
-def arm_reset(method, status):
-    global _reset_armed_until
-    name = os.environ.get("RESET_SCHEDULE_NAME")
-    if not name or method in ("GET", "HEAD", "OPTIONS") or not 200 <= status < 300 or time.time() < _reset_armed_until:
-        return
-    at = store.now() + timedelta(hours=float(os.environ.get("RESET_DELAY_HOURS") or 6))
-    try:
-        store.scheduler().create_schedule(
-            Name=name,
-            GroupName=os.environ["SCHEDULE_GROUP"],
-            ScheduleExpression="at(%s)" % at.strftime("%Y-%m-%dT%H:%M:%S"),
-            ScheduleExpressionTimezone="UTC",
-            FlexibleTimeWindow={"Mode": "OFF"},
-            Target={"Arn": os.environ["RESET_FUNCTION_ARN"], "RoleArn": os.environ["RESET_ROLE_ARN"], "Input": json.dumps({"reason": "changes"})},
-            ActionAfterCompletion="DELETE",
-        )
-        _reset_armed_until = at.timestamp()
-    except Exception as exc:
-        if store.error_code(exc) == "ConflictException":
-            # A reset is already waiting; look again in ten minutes.
-            _reset_armed_until = time.time() + 600
-        else:
-            logger.exception("the demo reset was not scheduled")

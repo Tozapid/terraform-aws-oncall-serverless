@@ -9,8 +9,6 @@ locals {
   site_host     = local.custom_domain ? var.domain_name : aws_cloudfront_distribution.web.domain_name
   site_url      = "https://${local.site_host}"
 
-  reset = var.reset_delay_hours > 0
-
   # What goes out. The demo runs the escalations and writes what it would
   # send into the message log, but sends nothing.
   email    = !var.demo && var.sender_address != ""

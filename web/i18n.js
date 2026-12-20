@@ -215,6 +215,7 @@
     "Overrides": "Замены",
     "Participants": "Участники",
     "Password": "Пароль",
+    "Password and 2FA": "Пароль и 2FA",
     "Password changed": "Пароль изменён",
     "People who take turns: the shift moves to the next one every hour, day or week.": "Люди, которые дежурят по очереди: смена переходит к следующему каждый час, день или неделю.",
     "Pick up to 100 alerts": "Выберите до 100 алертов",
@@ -387,7 +388,6 @@
     "up to date": "актуальна",
     "verify": "код",
     "waiting": "ждёт сигнала",
-    "{hours} h after a change everything goes back to the examples.": "Через {hours} ч после изменений всё возвращается к примерам.",
     "— none —": "— нет —",
   };
   const DICTIONARIES = { ru: RU };

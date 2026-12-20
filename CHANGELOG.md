@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.6.0
+
+### Changed
+
+- The public demo is static files on S3 and CloudFront (`demo/`): the page of `web/`, with the answers of the API made in the visitor's browser (`demo/web/`). It no longer deploys the module.
+- Settings: the password and two-factor authentication share one tab, Password and 2FA, as in the other `*-serverless` modules.
+
+### Removed
+
+- The reset of the demo: the function `<name>-reset`, its schedule, roles, log group and SSM parameter, and the input `reset_delay_hours`. A site that sets `reset_delay_hours` takes the line out; one that does not has nothing to do.
+
+### Fixed
+
+- The shifts of a schedule are drawn along the hours again: the content security policy of the page blocked the styles that place them.
+- The list of the users shows "on call" and the schedules; it showed `[object HTMLSpanElement]`.
+
 ## v0.5.0
 
 ### Changed
